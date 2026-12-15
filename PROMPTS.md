@@ -40,4 +40,36 @@ The changing value terminal is created separatly that works fine but the right c
 **Problems found?**
 Currently, when a component terminal (such as R4) connects to the middle of a wire segment rather than its endpoint, the node-merging logic fails to split/merge the wire into the same electrical node. This causes valid connected components to be falsely flagged as "floating."
 
+**Prompt 4:Fourth version**
+Fix the circuit netlist connectivity and MNA (Modified Nodal Analysis) ground-reference solver bugs in this web app:
+
+1. Wire Junctions & T-Connections (Fix False "Floating Component" Errors): Currently, when a component terminal  connects to the middle of a wire segment rather than its endpoint, the node-merging logic fails to split/merge the wire into the same electrical node. This causes valid connected components to be falsely flagged as "floating."
+   * Required Fix: Update the graph/node builder so that any terminal or wire endpoint touching any point along an existing wire segment (including T-junctions and mid-segment intersections) splits or merges into a single shared electrical node ID.
+2. Ground Reference Assignment (Fix Incorrect `0 V` Node Pinning): When a single Ground symbol is placed on a wire, the solver is failing to propagate `0 V` to the entire connected wire net and is instead arbitrarily defaulting another node (e.g., `N3`) to `0 V` or misassigning node potentials.
+   * Required Fix: Ensure the Ground component acts strictly as a zero-potential reference (`V = 0 V`) for the entire connected wire net it touches, and remove that ground node's row/column from the MNA conductance matrix before solving. Never assign `0 V` arbitrarily to non-grounded nodes unless they are directly connected to the ground net or solved to `0 V` through KCL/KVL.
+3. Multiple Ground Symbols: Treat all Ground symbols placed anywhere on the canvas as belonging to the same global `0 V` reference node (standard SPICE behavior), rather than creating conflicting or floating ground nets.
+Fix component auto-numbering / ID assignment when components are deleted or cut in this circuit simulator:
+
+1. Problem: When a user places a component (such as `R2` after `R1`) and then deletes/cuts it, placing a new resistor next assigns `R3` instead of reusing `R2` (or skips numbers because the counter only increments without accounting for removed components or compacting labels).
+2. Required Behavior:
+   * Option A — Fill Lowest Available Index (Recommended): When creating a new component of a given type (e.g., Resistor `R`), find the smallest positive integer `n >= 1` not currently used by any existing component of that type on the canvas (e.g., if `R1` and `R3` exist and `R2` was deleted, the next resistor gets `R2`).
+   * Option B — Re-index or Clean IDs on Delete: Ensure deleted components are completely removed from active component registries/ID maps so they don't leave ghost entries or force skipped numbers.
+3. Edge Cases to Handle:
+   * Deleting `R1` when `R1` and `R2` exist should allow the next resistor added to take `R1` (or cleanly re-number if configured that way), without duplicate IDs (`R1` and `R1`).
+   * Clearing the canvas (`Clear`) should reset component counters back to `1` (`R1`, `V1`, etc.).
+   * Keep labels/readouts (`R1`, `R2`, `R3`, ...) and netlist/MNA references synchronized whenever a component is added, deleted, or renamed.
+
+Fix simulation readout / label overlap and clipping so component values never cover the circuit or get hidden after running:
+
+1. Problem: When the simulation runs, value/voltage/current readouts are drawn directly on top of the circuit lines or other labels, or get clipped/hidden.
+2. Required Behavior:
+   * Smart Non-Overlapping Placement: Position each component's label and simulation readout (resistance, voltage, current) cleanly offset from the component body and wire segments—for instance, to the left/right of vertical components and above/below horizontal components and check against nearby labels/wires to shift automatically if an overlap would occur.
+   * Readable Badge Styling: Give simulation readouts a subtle, high-contrast background pill/box with clear padding and consistent font sizing, while keeping wire/component strokes distinct and ensuring nothing clips outside the canvas or gets hidden behind adjacent elements.
+   * Toggle / Hover / Compact Option: Ensure all active component values remain visible during `Run` without blocking adjacent pins or branches, and optionally allow clicking/hovering a component to highlight or inspect its full readout if the circuit gets dense.
+
+**Worked?** Yes
+
+**Problems found:** None
+
+
 
